@@ -50,9 +50,9 @@ export default function App(){
  const [sender,setSender]=useState(''),[message,setMessage]=useState(''),[chosen,setChosen]=useState('bauble'),[copied,setCopied]=useState(false),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState('');
  useEffect(()=>{let channel,alive=true;(async()=>{
   const {data:t,error:te}=await supabase.from('trees').select('*').eq('slug',treeSlug).single();
-  if(!alive)return;if(te){setError('The tree could not be loaded. Please check the database setup.');setLoading(false);return;}setTree(t);
+  if(!alive)return;if(te){setError('Database error: '+te.message+(te.code?' (code '+te.code+')':''));setLoading(false);return;}setTree(t);
   const {data:w,error:we}=await supabase.from('wishes').select('*').eq('tree_id',t.id).order('created_at',{ascending:true});
-  if(!alive)return;if(we)setError('Could not load wishes.');else setWishes(w||[]);setLoading(false);
+  if(!alive)return;if(we)setError('Wish loading error: '+we.message+(we.code?' (code '+we.code+')':''));else setWishes(w||[]);setLoading(false);
   channel=supabase.channel('tree-'+t.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'wishes',filter:'tree_id=eq.'+t.id},p=>setWishes(cur=>cur.some(x=>x.id===p.new.id)?cur:[...cur,p.new])).subscribe();
  })();return()=>{alive=false;if(channel)supabase.removeChannel(channel)}},[treeSlug]);
  const shareUrl=useMemo(()=>window.location.origin+window.location.pathname+'?tree='+encodeURIComponent(treeSlug),[treeSlug]);
@@ -61,7 +61,7 @@ export default function App(){
   const deco=ornaments.find(x=>x.id===chosen)||ornaments[0];
   const row={tree_id:tree.id,message:message.trim(),sender:sender.trim()||'A friend',ornament_type:chosen,color:deco.color,x:17+Math.random()*66,y:22+Math.random()*58};
   const {data,error:err}=await supabase.from('wishes').insert(row).select().single();
-  if(err){setError('Could not save your wish. Please try again.');setSaving(false);return;}
+  if(err){setError('Save error: '+err.message+(err.code?' (code '+err.code+')':''));setSaving(false);return;}
   setWishes(cur=>cur.some(x=>x.id===data.id)?cur:[...cur,data]);setSelected(data);setMessage('');setSender('');setComposer(false);setSaving(false);
  }
  const count=wishes.length;
